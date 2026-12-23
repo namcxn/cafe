@@ -73,8 +73,19 @@ runs:
         EVENT_NAME: ${{ github.event_name }}
       run: bash "${{ github.action_path }}/scripts/run.sh"
 
+    - name: Write job summary
+      if: steps.gate.outputs.run == 'true' && steps.run.outputs.output != ''
+      uses: actions/github-script@v7
+      env:
+        CAFE_STATUS: ${{ steps.run.outputs.status }}
+        CAFE_APPLIED: ${{ steps.run.outputs.applied }}
+        CAFE_OUTPUT: ${{ steps.run.outputs.output }}
+      with:
+        script: |
+          await require('${{ github.action_path }}/scripts/comment.js').summarize({ core, env: process.env });
+
     - name: Comment plan on pull request
-      if: steps.gate.outputs.run == 'true' && inputs.comment == 'true' && steps.gate.outputs.pr != ''
+      if: steps.gate.outputs.run == 'true' && inputs.comment == 'true' && steps.gate.outputs.pr != '' && steps.run.outputs.output != ''
       uses: actions/github-script@v7
       env:
         CAFE_PR: ${{ steps.gate.outputs.pr }}

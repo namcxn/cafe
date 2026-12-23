@@ -75,9 +75,11 @@ jobs:
 | `confirm` | `auto` | `auto`: apply on `push`, plan otherwise; `yes`/`no` force it (`CAFE_CONFIRM`) |
 | `token-source` | `env` | `env`, `1password` or `vault` (`-token`) |
 | `cloudflare-api-token` | | Cloudflare token (`CLOUDFLARE_API_TOKEN`) |
-| `comment` | `true` | post the plan as a PR comment |
+| `comment` | `true` | post the plan as a PR comment (one comment per PR, updated on every run) |
 
 Comment `/cafe plan` on a pull request to re-run the plan. This needs the `issue_comment` trigger above (the action can't subscribe to events itself). Only `OWNER`/`MEMBER`/`COLLABORATOR` comments are honored, and the PR's merge ref (`refs/pull/N/merge`) is checked out. Keep `actions/checkout` in the job for the other events; for comment events the action re-checks out the PR itself. Other comments make the action a no-op.
+
+Every run (plan or apply, including `push`) also writes the report to the workflow run's **job summary**; long output is truncated in the PR comment (GitHub's 65536 char limit) and kept in full in the summary.
 
 Outputs: `status` (`OK`/`FAILED`) and `applied` (`true`/`false`). The step fails after commenting if cafe fails.
 
