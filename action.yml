@@ -1,5 +1,5 @@
-name: cafe
-description: Sync Cloudflare DNS records to a declarative Jsonnet definition. Plans on pull requests (with a PR comment, re-run with "/cafe plan"), applies on push.
+name: Cafe - Cloudflare DNS as Code
+description: Sync Cloudflare DNS records from Jsonnet. Plan on PRs (comment /cafe plan to re-run), apply on push.
 author: namcxn
 branding:
   icon: cloud
