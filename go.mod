@@ -1,6 +1,6 @@
 module github.com/namcxn/cafe
 
-go 1.25.1
+go 1.27.3
 
 require (
 	github.com/1password/onepassword-sdk-go v0.3.1
