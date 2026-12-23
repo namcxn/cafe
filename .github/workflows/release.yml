@@ -6,6 +6,8 @@ on:
       - "v*.*.*"
 jobs:
   build:
+    permissions:
+      contents: write
     uses: ./.github/workflows/build-template.yml
     with:
       go_version: '>=1.23.0'
