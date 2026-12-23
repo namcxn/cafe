@@ -77,6 +77,8 @@ There is no Makefile, no linter config and no task runner. Release by pushing a 
 - Never commit secrets or real zone files. Don't run the apply mode unprompted.
 
 ## Testing & QA
-- There are **no tests** and no CI test, vet or lint gate. The only workflow is the release build.
-- Verify changes with `go build ./...` and `go vet ./...`, and with a dry run only if a token is available.
-- Logic lives in `main()`, and the pure helpers (`hash`, `nt`, `getZoneName`, `Set`) are unexported in `package main`. If you add tests, put `*_test.go` beside them (`go test ./...`) and use table-driven tests on those helpers. Mock or avoid the Cloudflare, 1Password and Vault calls.
+- Go: `go test ./...` (`cmd/cafe/main_test.go`) covers the pure helpers (`hash`, `nt`, `getZoneName`, `Set`) and evaluates `zones/cafe.libsonnet`. The diff logic is still inline in `main()` and untested.
+- GitHub Action (`action.yml`, composite): logic lives in `scripts/` (`gate.js`, `comment.js`, `install.sh`, `run.sh`) so it is testable. Keep `action.yml` thin and put new logic in `scripts/`.
+  - Run: `node --test 'test/action/*.test.js'` (Node built-in runner, no deps; bash scripts are driven with stubbed `curl`/`cafe` via `test/action/helpers.js`).
+- CI: `.github/workflows/test.yml` runs `go vet`, `go test` and the action tests on PRs and pushes to master. `release.yml` only builds on `v*.*.*` tags.
+- Never run apply mode (`CAFE_CONFIRM=yes`) as a test.

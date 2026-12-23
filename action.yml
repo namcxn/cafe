@@ -1,0 +1,94 @@
+name: cafe
+description: Sync Cloudflare DNS records to a declarative Jsonnet definition. Plans on pull requests (with a PR comment, re-run with "/cafe plan"), applies on push.
+author: namcxn
+branding:
+  icon: cloud
+  color: orange
+
+inputs:
+  version:
+    description: Release tag of cafe to use (e.g. v0.1.12.4), or "latest".
+    default: latest
+  zones-dir:
+    description: Directory containing the *.jsonnet zone files (exported as ZONES_DIR).
+    default: ./zones
+  confirm:
+    description: '"auto" applies on push events and plans otherwise; "yes" always applies; "no" always plans (exported as CAFE_CONFIRM).'
+    default: auto
+  token-source:
+    description: 'Where to read the Cloudflare token from: env, 1password or vault (passed as -token).'
+    default: env
+  cloudflare-api-token:
+    description: Cloudflare API token (exported as CLOUDFLARE_API_TOKEN). Required when token-source is env.
+    required: false
+  comment:
+    description: 'Post the plan as a comment on pull requests (needs the pull-requests: write permission).'
+    default: "true"
+  github-token:
+    description: Token used to post the PR comment.
+    default: ${{ github.token }}
+
+outputs:
+  status:
+    description: OK or FAILED.
+    value: ${{ steps.run.outputs.status }}
+  applied:
+    description: '"true" when changes were applied, "false" for a plan only.'
+    value: ${{ steps.run.outputs.applied }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve trigger
+      id: gate
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          require('${{ github.action_path }}/scripts/gate.js')({ context, core });
+
+    - name: Checkout pull request
+      if: steps.gate.outputs.run == 'true' && github.event_name == 'issue_comment'
+      uses: actions/checkout@v4
+      with:
+        ref: refs/pull/${{ steps.gate.outputs.pr }}/merge
+        token: ${{ inputs.github-token }}
+
+    - name: Install cafe
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      env:
+        CAFE_VERSION: ${{ inputs.version }}
+      run: bash "${{ github.action_path }}/scripts/install.sh"
+
+    - name: Run cafe
+      id: run
+      if: steps.gate.outputs.run == 'true'
+      shell: bash
+      env:
+        ZONES_DIR: ${{ inputs.zones-dir }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CONFIRM: ${{ inputs.confirm }}
+        TOKEN_SOURCE: ${{ inputs.token-source }}
+        EVENT_NAME: ${{ github.event_name }}
+      run: bash "${{ github.action_path }}/scripts/run.sh"
+
+    - name: Comment plan on pull request
+      if: steps.gate.outputs.run == 'true' && inputs.comment == 'true' && steps.gate.outputs.pr != ''
+      uses: actions/github-script@v7
+      env:
+        CAFE_PR: ${{ steps.gate.outputs.pr }}
+        CAFE_STATUS: ${{ steps.run.outputs.status }}
+        CAFE_APPLIED: ${{ steps.run.outputs.applied }}
+        CAFE_OUTPUT: ${{ steps.run.outputs.output }}
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          await require('${{ github.action_path }}/scripts/comment.js').post({ github, context, env: process.env });
+
+    - name: Fail if cafe failed
+      if: steps.run.outputs.status == 'FAILED'
+      shell: bash
+      run: |
+        echo "::error::cafe failed"
+        exit 1

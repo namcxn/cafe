@@ -38,3 +38,48 @@ creating 0x7e6.com   TXT     1     just-txt.0x7e6.com      ok-hello-world!... tr
 ### Why not terraform
 
 Cause tf is too slow, it's terrible.
+
+## GitHub Action
+
+One step handles both flows: on `pull_request` it runs a dry-run plan and comments it on the PR; on `push` it applies.
+
+```yaml
+name: DNS
+on:
+  pull_request:
+    branches: [master]
+    paths-ignore: ['**/*.md', '**/CODEOWNERS']
+  push:
+    branches: [master]
+  issue_comment:
+    types: [created]   # enables "/cafe plan" re-runs
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  cafe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: namcxn/cafe@v1
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+```
+
+| Input | Default | Description |
+|---|---|---|
+| `version` | `latest` | cafe release tag to download |
+| `zones-dir` | `./zones` | Jsonnet zone files (`ZONES_DIR`) |
+| `confirm` | `auto` | `auto`: apply on `push`, plan otherwise; `yes`/`no` force it (`CAFE_CONFIRM`) |
+| `token-source` | `env` | `env`, `1password` or `vault` (`-token`) |
+| `cloudflare-api-token` | | Cloudflare token (`CLOUDFLARE_API_TOKEN`) |
+| `comment` | `true` | post the plan as a PR comment |
+
+Comment `/cafe plan` on a pull request to re-run the plan. This needs the `issue_comment` trigger above (the action can't subscribe to events itself). Only `OWNER`/`MEMBER`/`COLLABORATOR` comments are honored, and the PR's merge ref (`refs/pull/N/merge`) is checked out. Keep `actions/checkout` in the job for the other events; for comment events the action re-checks out the PR itself. Other comments make the action a no-op.
+
+Outputs: `status` (`OK`/`FAILED`) and `applied` (`true`/`false`). The step fails after commenting if cafe fails.
+
+For `1password`/`vault`, set their env vars (e.g. `OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR`) on the step with `env:`.
+Runners: Linux/macOS, amd64/arm64 (needs `curl`). A release must exist first (push a `vX.Y.Z` tag).

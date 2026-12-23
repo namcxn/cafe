@@ -3,7 +3,6 @@
 .cafe
 *0x*.com.jsonnet
 .env
-cafe
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
@@ -11,4 +10,3 @@ cafe
 .agents/**
 .mcp.json
 skills-lock.json
-
