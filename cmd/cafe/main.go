@@ -37,28 +37,9 @@ func main() {
 
 	ctx := context.Background()
 
-	zonesResult, err := api.Zones.List(ctx, zones.ZoneListParams{})
+	zoneIds, cfRecords, err := fetchRemote(ctx, api)
 	if err != nil {
-		log.Fatalf("get zones: %s", err)
-	}
-	zones := zonesResult.Result
-
-	zoneIds := make(map[string]string, 0)
-
-	cfRecords := make([]dns.RecordResponse, 0)
-
-	for _, zone := range zones {
-		zoneIds[zone.Name] = zone.ID
-
-		recordsResult, err := api.DNS.Records.List(ctx, dns.RecordListParams{
-			ZoneID: cloudflare.F(zone.ID),
-		})
-		if err != nil {
-			log.Fatalf("get record for zone %s: %s", zone.Name, err)
-		}
-		records := recordsResult.Result
-
-		cfRecords = append(cfRecords, records...) // Get All Records
+		log.Fatal(err)
 	}
 
 	vm := jsonnet.MakeVM()
@@ -288,6 +269,33 @@ func main() {
 			fmt.Printf("%v\n", res.Proxied)
 		}
 	}
+}
+
+// fetchRemote loads every zone and every DNS record of each zone, following
+// all result pages.
+func fetchRemote(ctx context.Context, api *cloudflare.Client) (map[string]string, []dns.RecordResponse, error) {
+	zoneIds := make(map[string]string)
+	records := make([]dns.RecordResponse, 0)
+
+	zoneIter := api.Zones.ListAutoPaging(ctx, zones.ZoneListParams{})
+	for zoneIter.Next() {
+		zone := zoneIter.Current()
+		zoneIds[zone.Name] = zone.ID
+
+		recIter := api.DNS.Records.ListAutoPaging(ctx, dns.RecordListParams{
+			ZoneID: cloudflare.F(zone.ID),
+		})
+		for recIter.Next() {
+			records = append(records, recIter.Current())
+		}
+		if err := recIter.Err(); err != nil {
+			return nil, nil, fmt.Errorf("get record for zone %s: %w", zone.Name, err)
+		}
+	}
+	if err := zoneIter.Err(); err != nil {
+		return nil, nil, fmt.Errorf("get zones: %w", err)
+	}
+	return zoneIds, records, nil
 }
 
 func hash(r dns.RecordResponse) string {
